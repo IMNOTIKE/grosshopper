@@ -3,954 +3,141 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1a7f37">
-  <title>GroShopper Eurospin</title>
+  <meta name="theme-color" content="#0f1720">
+  <title>Scegli la pagina</title>
   <style>
-    /* ====== Base / mobile-first ====== */
     :root {
-      --bg: #f6f7f2;
-      --card: #ffffff;
-      --ink: #172018;
-      --muted: #5a665c;
-      --brand: #1a7f37;      /* Eurospin-like green */
-      --brand-dark: #13612a;
-      --accent: #f2c200;     /* warm accent for visibility */
-      --danger: #c62828;
-      --line: #d9e2d8;
-      --shadow: 0 2px 8px rgba(0,0,0,.08);
-      --radius: 14px;
+      --bg: #0f1720;
+      --surface: #1a2530;
+      --surface2: #22313e;
+      --ink: #f4f8fb;
+      --muted: #a9b7c4;
+      --line: #2b3d4b;
+      --accent: #4ade80;
+      --accent2: #38bdf8;
+      --danger: #f87171;
+      --radius: 18px;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(74,222,128,.12), transparent 60%),
+        radial-gradient(700px 500px at 95% 0%, rgba(56,189,248,.10), transparent 60%),
+        var(--bg);
       color: var(--ink);
-      line-height: 1.3;
-      padding-bottom: 96px; /* space for bottom bar */
+      min-height: 100vh;
+      line-height: 1.35;
       -webkit-tap-highlight-color: transparent;
     }
-    button, input {
-      font: inherit;
-      font-size: 16px; /* prevents iOS zoom */
-    }
-    button {
-      border: 0;
-      border-radius: 12px;
-      padding: 14px 16px;
-      font-weight: 700;
-      cursor: pointer;
-      min-height: 48px; /* large tap target */
-      touch-action: manipulation;
-    }
-    button:active { transform: translateY(1px); }
-    .btn-primary { background: var(--brand); color: #fff; }
-    .btn-primary:hover { background: var(--brand-dark); }
-    .btn-secondary { background: #e8efe6; color: var(--ink); }
-    .btn-danger { background: #fde8e8; color: var(--danger); }
-    .btn-ghost { background: transparent; color: var(--brand); padding: 10px 8px; }
-    .btn-small { padding: 10px 12px; min-height: 44px; font-size: 15px; }
-    .visually-hidden {
-      position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
-      overflow: hidden; clip: rect(0,0,1px,1px); white-space: nowrap; border: 0;
-    }
-
-    /* ====== Sticky header ====== */
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: linear-gradient(180deg, var(--brand) 0%, #1f8a3e 100%);
-      color: #fff;
-      padding: 14px 16px 12px;
-      box-shadow: 0 2px 10px rgba(0,0,0,.15);
-    }
-    .header-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .app-title {
-      font-size: 15px;
-      font-weight: 700;
-      opacity: .95;
-      letter-spacing: .2px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .app-title .dot {
-      width: 10px; height: 10px; background: var(--accent); border-radius: 50%; display: inline-block;
-    }
-    .item-count {
-      font-size: 14px;
-      background: rgba(255,255,255,.18);
-      padding: 6px 10px;
+    .wrap { max-width: 980px; margin: 0 auto; padding: 40px 18px 64px; }
+    header { text-align: center; margin-bottom: 28px; }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(74,222,128,.1);
+      border: 1px solid rgba(74,222,128,.25);
+      padding: 6px 12px;
       border-radius: 999px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .total-label { font-size: 13px; opacity: .9; margin-top: 6px; }
-    .total-value {
-      font-size: 40px;
       font-weight: 800;
-      line-height: 1.05;
-      margin-top: 2px;
-      letter-spacing: -0.5px;
-      text-shadow: 0 1px 2px rgba(0,0,0,.12);
-    }
-
-    /* ====== Main layout ====== */
-    main { padding: 14px 14px 24px; max-width: 720px; margin: 0 auto; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 14px;
       margin-bottom: 14px;
     }
-    .section-title {
-      font-size: 16px;
-      font-weight: 800;
-      margin: 0 0 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .hint { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
-
-    /* ====== Camera / scan ====== */
-    .camera-wrap {
-      position: relative;
-      background: #111;
-      border-radius: 12px;
-      overflow: hidden;
-      aspect-ratio: 4 / 3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 2px solid #2a2a2a;
-    }
-    video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .camera-placeholder {
-      color: #d7ddd7;
-      text-align: center;
-      padding: 24px;
-      font-size: 15px;
-    }
-    .camera-placeholder strong { display: block; font-size: 17px; margin-bottom: 6px; color: #fff; }
-    .scan-overlay {
-      position: absolute;
-      inset: 18% 10%;
-      border: 3px solid rgba(242, 194, 0, 0.95);
-      border-radius: 10px;
-      box-shadow: 0 0 0 999px rgba(0,0,0,.25);
-      pointer-events: none;
-    }
-    .scan-overlay::after {
-      content: "Inquadra il cartellino";
-      position: absolute;
-      left: 50%;
-      bottom: -28px;
-      transform: translateX(-50%);
-      font-size: 12px;
-      color: #fff;
-      background: rgba(0,0,0,.55);
-      padding: 4px 8px;
-      border-radius: 6px;
-      white-space: nowrap;
-      font-weight: 600;
-    }
-    .camera-actions {
+    h1 { font-size: clamp(30px, 6vw, 48px); margin: 0 0 10px; letter-spacing: -.02em; }
+    .subtitle { color: var(--muted); font-size: 16px; margin: 0 auto; max-width: 620px; }
+    .grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
     }
-    .camera-actions .btn-primary { grid-column: span 2; font-size: 18px; padding: 16px; }
-    #captureCanvas { display: none; }
-
-    /* ====== Status / errors ====== */
-    .status {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 14px;
-      display: none;
-    }
-    .status.show { display: block; }
-    .status.info { background: #eef6ff; color: #1a4a7a; border: 1px solid #cfe3fb; }
-    .status.error { background: #fdecec; color: #8a1f1f; border: 1px solid #f3caca; }
-    .status.success { background: #edf8ef; color: #1f5f2d; border: 1px solid #cfe7d3; }
-    .status .small { display: block; margin-top: 4px; opacity: .9; }
-
-    /* ====== Confirmation card ====== */
-    #confirmCard { display: none; border: 2px solid #b9d9bf; }
-    #confirmCard.show { display: block; }
-    .field { margin-bottom: 12px; }
-    .field label {
-      display: block;
-      font-size: 14px;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: #2a3a2c;
-    }
-    .field input {
-      width: 100%;
-      padding: 14px 12px;
-      border: 1px solid #c9d6ca;
-      border-radius: 10px;
-      background: #fff;
-      color: var(--ink);
-      min-height: 48px;
-    }
-    .field input:focus {
-      outline: 3px solid rgba(26,127,55,.18);
-      border-color: var(--brand);
-    }
-    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .raw-ocr {
-      margin-top: 8px;
-      background: #f7f8f6;
-      border: 1px dashed #ccd6cc;
-      border-radius: 10px;
-      padding: 10px;
-    }
-    .raw-ocr summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 14px;
-      color: var(--muted);
-      padding: 4px 0;
-    }
-    .raw-ocr pre {
-      margin: 8px 0 0;
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-size: 13px;
-      color: #334035;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .confirm-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 14px;
-    }
-    .confirm-actions .btn-primary { font-size: 17px; }
-
-    /* ====== List ====== */
-    .list-header {
+    .card {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       gap: 10px;
-      margin-bottom: 10px;
+      background: linear-gradient(180deg, var(--surface2), var(--surface));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      min-height: 170px;
+      color: inherit;
+      text-decoration: none;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+      box-shadow: 0 8px 24px rgba(0,0,0,.18);
     }
-    .list-tools { display: flex; gap: 8px; flex-wrap: wrap; }
-    .items { list-style: none; padding: 0; margin: 0; }
-    .item {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 0;
-      border-bottom: 1px solid #e6ece6;
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 12px 30px rgba(74,222,128,.12); }
+    .card:active { transform: translateY(0); }
+    .card:focus-visible { outline: 3px solid var(--accent2); outline-offset: 3px; }
+    .badge {
+      width: 46px; height: 46px;
+      border-radius: 14px;
+      display: grid; place-items: center;
+      font-weight: 900; font-size: 18px;
+      background: rgba(74,222,128,.12);
+      color: var(--accent);
+      border: 1px solid rgba(74,222,128,.3);
     }
-    .item:last-child { border-bottom: 0; padding-bottom: 2px; }
-    .item-main { flex: 1; min-width: 0; }
-    .item-name {
-      font-weight: 700;
-      font-size: 16px;
-      margin: 0 0 4px;
-      word-break: break-word;
+    .card h2 { margin: 0; font-size: 22px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+    .go {
+      font-weight: 800; font-size: 14px; color: var(--accent);
+      display: flex; align-items: center; gap: 6px;
     }
-    .item-meta { color: var(--muted); font-size: 14px; }
-    .item-price {
-      font-weight: 800;
-      font-size: 17px;
-      white-space: nowrap;
-      margin-left: 8px;
-      color: #163d1f;
-    }
-    .item-right {
-      display: flex;
-      align-items: flex-start;
-      gap: 6px;
-    }
-    .delete-btn {
-      background: transparent;
-      color: #8a3a3a;
-      padding: 10px;
-      min-width: 44px;
-      min-height: 44px;
-      border-radius: 10px;
-      font-size: 20px;
-      line-height: 1;
-    }
-    .delete-btn:hover { background: #fdecec; }
-    .empty {
-      padding: 22px 10px;
-      text-align: center;
-      color: var(--muted);
-      font-size: 15px;
-      border: 1px dashed #ccd8cc;
-      border-radius: 10px;
-      background: #fbfcfa;
-    }
-
-    /* ====== Footer note ====== */
-    .footnote {
-      text-align: center;
-      color: #6a766c;
-      font-size: 12px;
-      padding: 8px 16px 24px;
-      max-width: 720px;
-      margin: 0 auto;
-    }
-
-    /* ====== Small screens ====== */
+    .go::after { content: "→"; font-size: 18px; }
+    .special { border-color: rgba(56,189,248,.4); }
+    .special .badge { background: rgba(56,189,248,.12); color: var(--accent2); border-color: rgba(56,189,248,.3); }
+    .special .go { color: var(--accent2); }
+    footer { text-align: center; color: #6f8293; font-size: 13px; margin-top: 34px; }
     @media (max-width: 420px) {
-      .total-value { font-size: 36px; }
-      .camera-actions { grid-template-columns: 1fr; }
-      .camera-actions .btn-primary { grid-column: span 1; }
-      .field-row { grid-template-columns: 1fr; }
+      .wrap { padding: 26px 14px 48px; }
+      .card { min-height: 150px; padding: 16px; }
     }
   </style>
 </head>
 <body>
-  <!-- Sticky header: always-visible running total -->
-  <header>
-    <div class="header-top">
-      <div class="app-title"><span class="dot" aria-hidden="true"></span>GroShopper · Eurospin</div>
-      <div class="item-count" id="itemCount">0 articoli</div>
-    </div>
-    <div class="total-label">Totale spesa</div>
-    <div class="total-value" id="totalValue">0,00&nbsp;€</div>
-  </header>
-
-  <main>
-    <!-- Camera / scan card -->
-    <section class="card" aria-labelledby="scan-title">
-      <h2 class="section-title" id="scan-title">
-        <span>Scansiona cartellino</span>
-      </h2>
-
-      <div class="camera-wrap" id="cameraWrap">
-        <video id="video" autoplay playsinline muted></video>
-        <div class="scan-overlay" id="scanOverlay" style="display:none;"></div>
-        <div class="camera-placeholder" id="cameraPlaceholder">
-          <strong>Fotocamera pronta</strong>
-          Premi “Avvia fotocamera” per inquadrare il prezzo sullo scaffale.
-        </div>
-      </div>
-
-      <!-- Hidden canvas used to capture a frame for OCR -->
-      <canvas id="captureCanvas"></canvas>
-
-      <div class="camera-actions">
-        <button id="startCameraBtn" class="btn-secondary" type="button">Avvia fotocamera</button>
-        <button id="scanBtn" class="btn-primary" type="button" disabled>Scansiona cartellino</button>
-      </div>
-
-      <p class="hint">Suggerimento: avvicina il cartellino, tieni il telefono fermo e cerca luce uniforme. I codici a barre non contengono il prezzo: qui si legge il testo.</p>
-      <div id="status" class="status" role="status" aria-live="polite"></div>
-    </section>
-
-    <!-- Confirmation card: shown after OCR, nothing added until "Aggiungi" -->
-    <section class="card" id="confirmCard" aria-labelledby="confirm-title">
-      <h2 class="section-title" id="confirm-title">Conferma articolo</h2>
-      <p class="hint" style="margin-top:-4px; margin-bottom:12px;">Controlla nome e prezzo (i cartellini possono mostrare anche il prezzo al kg). Modifica se serve, poi aggiungi.</p>
-
-      <div class="field">
-        <label for="nameInput">Nome prodotto</label>
-        <input id="nameInput" type="text" autocomplete="off" spellcheck="false" placeholder="Es. Pasta di semola">
-      </div>
-
-      <div class="field-row">
-        <div class="field">
-          <label for="priceInput">Prezzo (€)</label>
-          <input id="priceInput" type="text" inputmode="decimal" autocomplete="off" placeholder="Es. 1,29">
-        </div>
-        <div class="field">
-          <label for="qtyInput">Quantità</label>
-          <input id="qtyInput" type="number" inputmode="numeric" min="1" step="1" value="1">
-        </div>
-      </div>
-
-      <details class="raw-ocr">
-        <summary>Mostra testo OCR grezzo</summary>
-        <pre id="rawOcrText">(vuoto)</pre>
-      </details>
-
-      <div class="confirm-actions">
-        <button id="cancelConfirmBtn" class="btn-secondary" type="button">Annulla</button>
-        <button id="addItemBtn" class="btn-primary" type="button">Aggiungi</button>
-      </div>
-    </section>
-
-    <!-- Shopping list -->
-    <section class="card" aria-labelledby="list-title">
-      <div class="list-header">
-        <h2 class="section-title" id="list-title" style="margin:0;">Lista spesa</h2>
-        <div class="list-tools">
-          <button id="manualAddBtn" class="btn-secondary btn-small" type="button">+ Aggiungi manuale</button>
-          <button id="clearAllBtn" class="btn-danger btn-small" type="button">Svuota lista</button>
-        </div>
-      </div>
-      <ul id="itemsList" class="items" aria-live="polite"></ul>
-      <div id="emptyState" class="empty">Nessun articolo. Scansiona un cartellino o aggiungilo manualmente.</div>
-    </section>
-  </main>
-
-  <p class="footnote">
-    Funziona offline dopo il primo caricamento della libreria OCR (se già in cache). I dati restano solo su questo dispositivo (localStorage).
-  </p>
-
-  <!-- Tesseract.js from jsDelivr CDN (only external dependency) -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
-  <script>
-    /**
-     * GroShopper Eurospin - single-file OCR shopping list.
-     * - Uses rear camera (getUserMedia) to capture a shelf tag frame.
-     * - Runs Tesseract.js (ita) locally in the browser to read text.
-     * - Parses price/product, lets the user confirm, then adds to a persisted list.
-     * All data is stored locally in localStorage.
-     */
-    (function () {
-      'use strict';
-
-      // ====== DOM references ======
-      var video = document.getElementById('video');
-      var canvas = document.getElementById('captureCanvas');
-      var startCameraBtn = document.getElementById('startCameraBtn');
-      var scanBtn = document.getElementById('scanBtn');
-      var statusEl = document.getElementById('status');
-      var cameraPlaceholder = document.getElementById('cameraPlaceholder');
-      var scanOverlay = document.getElementById('scanOverlay');
-
-      var confirmCard = document.getElementById('confirmCard');
-      var nameInput = document.getElementById('nameInput');
-      var priceInput = document.getElementById('priceInput');
-      var qtyInput = document.getElementById('qtyInput');
-      var rawOcrText = document.getElementById('rawOcrText');
-      var addItemBtn = document.getElementById('addItemBtn');
-      var cancelConfirmBtn = document.getElementById('cancelConfirmBtn');
-
-      var itemsList = document.getElementById('itemsList');
-      var emptyState = document.getElementById('emptyState');
-      var totalValueEl = document.getElementById('totalValue');
-      var itemCountEl = document.getElementById('itemCount');
-      var manualAddBtn = document.getElementById('manualAddBtn');
-      var clearAllBtn = document.getElementById('clearAllBtn');
-
-      // ====== State ======
-      var stream = null;
-      var items = loadItems();
-      var busy = false; // prevents double scans
-
-      // ====== Utilities ======
-      function showStatus(message, type, detail) {
-        statusEl.className = 'status show ' + (type || 'info');
-        statusEl.textContent = message;
-        if (detail) {
-          var small = document.createElement('span');
-          small.className = 'small';
-          small.textContent = detail;
-          statusEl.appendChild(document.createElement('br'));
-          statusEl.appendChild(small);
-        }
-      }
-
-      function clearStatus() {
-        statusEl.className = 'status';
-        statusEl.textContent = '';
-      }
-
-      function formatEuro(value) {
-        // Italian display format: 12,40 €
-        var n = Number(value);
-        if (!isFinite(n)) n = 0;
-        return n.toFixed(2).replace('.', ',') + '\u00A0€';
-      }
-
-      function parsePrice(text) {
-        // Accepts "1,29", "1.29", "€ 1,29", "12,90 €/kg" etc.
-        // Returns a number (euros) or null.
-        if (text === null || text === undefined) return null;
-        var s = String(text).trim();
-        // Find number-like tokens (including comma/period decimals)
-        var matches = s.match(/(\d{1,4}(?:[.,]\d{1,2}))/g);
-        if (!matches) {
-          // Also accept plain integers like "2" (rare on tags but possible)
-          var intMatch = s.match(/(?:^|[^\d])(\d{1,4})(?:[^\d]|$)/);
-          if (intMatch) return parseFloat(intMatch[1]);
-          return null;
-        }
-        // Prefer the last match that looks like a price with decimals (common on tags),
-        // but also keep the largest reasonable value as a fallback.
-        var best = null;
-        for (var i = 0; i < matches.length; i++) {
-          var normalized = matches[i].replace(',', '.');
-          var val = parseFloat(normalized);
-          if (isFinite(val) && val >= 0 && val < 10000) {
-            best = val; // keep last seen; on Eurospin tags the main price is prominent
-          }
-        }
-        return best;
-      }
-
-      function normalizeName(line) {
-        // Clean up a candidate product name line.
-        var s = String(line || '').trim();
-        // Remove leading symbols/noise
-        s = s.replace(/^[^A-Za-zÀ-ÿ0-9]+/, '').trim();
-        // Collapse whitespace
-        s = s.replace(/\s+/g, ' ');
-        return s;
-      }
-
-      function pickProductName(ocrText) {
-        // Pick the first meaningful text line as product name.
-        // Skip lines that look like prices, weights, or barcode-like numbers.
-        var lines = String(ocrText || '').split(/\r?\n/);
-        var priceLike = /^\s*€?\s*\d{1,4}[.,]\d{2}\s*(€|eur|euro)?\s*$/i;
-        var perKgLike = /(al\s*kg|\/\s*kg|kg|etto|pz|litro|lt|l\b|ml\b|cl\b|g\b)/i;
-        var mostlyDigits = /^[\s\d.,€\/]+$/;
-        for (var i = 0; i < lines.length; i++) {
-          var line = normalizeName(lines[i]);
-          if (line.length < 3) continue;
-          if (priceLike.test(line)) continue;
-          if (mostlyDigits.test(line)) continue;
-          // Skip lines that are just unit/price-per-kg hints
-          if (perKgLike.test(line) && line.length < 18) continue;
-          // Skip very noisy lines with too few letters
-          var letters = (line.match(/[A-Za-zÀ-ÿ]/g) || []).length;
-          if (letters < 2) continue;
-          return line;
-        }
-        // Fallback: first non-empty line
-        for (var j = 0; j < lines.length; j++) {
-          var fb = normalizeName(lines[j]);
-          if (fb.length >= 2) return fb;
-        }
-        return '';
-      }
-
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      function uid() {
-        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-      }
-
-      // ====== Persistence ======
-      function loadItems() {
-        try {
-          var raw = localStorage.getItem('groshopper_items');
-          if (!raw) return [];
-          var parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed;
-        } catch (e) { /* ignore corrupt storage */ }
-        return [];
-      }
-
-      function saveItems() {
-        try {
-          localStorage.setItem('groshopper_items', JSON.stringify(items));
-        } catch (e) {
-          showStatus('Impossibile salvare la lista su questo dispositivo.', 'error');
-        }
-      }
-
-      // ====== Rendering ======
-      function render() {
-        // List
-        itemsList.innerHTML = '';
-        if (items.length === 0) {
-          emptyState.style.display = 'block';
-        } else {
-          emptyState.style.display = 'none';
-          for (var i = 0; i < items.length; i++) {
-            var item = items[i];
-            var li = document.createElement('li');
-            li.className = 'item';
-            var qty = Number(item.qty) || 1;
-            var unit = Number(item.price) || 0;
-            var lineTotal = unit * qty;
-            var meta = qty > 1
-              ? (qty + ' × ' + formatEuro(unit))
-              : 'Prezzo unitario';
-            li.innerHTML =
-              '<div class="item-main">' +
-                '<p class="item-name">' + escapeHtml(item.name || 'Articolo') + '</p>' +
-                '<div class="item-meta">' + escapeHtml(meta) + '</div>' +
-              '</div>' +
-              '<div class="item-right">' +
-                '<div class="item-price">' + formatEuro(lineTotal) + '</div>' +
-                '<button class="delete-btn" type="button" data-id="' + escapeHtml(item.id) + '" aria-label="Rimuovi articolo">✕</button>' +
-              '</div>';
-            itemsList.appendChild(li);
-          }
-        }
-
-        // Totals
-        var total = 0;
-        var count = 0;
-        for (var k = 0; k < items.length; k++) {
-          var q = Number(items[k].qty) || 1;
-          var p = Number(items[k].price) || 0;
-          total += p * q;
-          count += q;
-        }
-        totalValueEl.textContent = formatEuro(total);
-        itemCountEl.textContent = count + (count === 1 ? ' articolo' : ' articoli');
-      }
-
-      // ====== Camera ======
-      function isSecureContextForCamera() {
-        // getUserMedia requires HTTPS or localhost.
-        var host = window.location.hostname;
-        var isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-        return window.isSecureContext || location.protocol === 'https:' || isLocal;
-      }
-
-      async function startCamera() {
-        clearStatus();
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showStatus('Fotocamera non disponibile su questo browser.', 'error', 'Prova con Chrome o Safari aggiornati.');
-          return;
-        }
-        if (!isSecureContextForCamera()) {
-          showStatus('La fotocamera richiede HTTPS.', 'error', 'Apri la pagina su GitHub Pages (HTTPS) o su localhost. Su HTTP il browser blocca la fotocamera.');
-          return;
-        }
-
-        try {
-          // Stop any existing stream first
-          stopCamera();
-          showStatus('Apro la fotocamera posteriore...', 'info');
-
-          // Prefer rear camera. "ideal" is used so it still works on devices without exact match.
-          var constraints = {
-            audio: false,
-            video: {
-              facingMode: { ideal: 'environment' },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 }
-            }
-          };
-          stream = await navigator.mediaDevices.getUserMedia(constraints);
-          video.srcObject = stream;
-          await video.play();
-
-          cameraPlaceholder.style.display = 'none';
-          scanOverlay.style.display = 'block';
-          scanBtn.disabled = false;
-          startCameraBtn.textContent = 'Riavvia fotocamera';
-          showStatus('Fotocamera attiva. Inquadra il cartellino e premi “Scansiona cartellino”.', 'success');
-        } catch (err) {
-          handleCameraError(err);
-        }
-      }
-
-      function stopCamera() {
-        if (stream) {
-          var tracks = stream.getTracks();
-          for (var i = 0; i < tracks.length; i++) tracks[i].stop();
-          stream = null;
-        }
-        video.srcObject = null;
-      }
-
-      function handleCameraError(err) {
-        var name = err && err.name ? err.name : '';
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-          showStatus('Accesso alla fotocamera negato.', 'error', 'Consenti l’accesso alla fotocamera nelle impostazioni del browser e riprova.');
-        } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-          showStatus('Nessuna fotocamera posteriore trovata.', 'error', 'Puoi riprovare o inserire l’articolo manualmente.');
-        } else if (name === 'NotReadableError') {
-          showStatus('Fotocamera già in uso da un’altra app.', 'error', 'Chiudi le altre app che usano la fotocamera e riprova.');
-        } else {
-          showStatus('Impossibile avviare la fotocamera.', 'error', (err && err.message) ? err.message : 'Errore sconosciuto.');
-        }
-        scanBtn.disabled = true;
-        cameraPlaceholder.style.display = 'block';
-        scanOverlay.style.display = 'none';
-      }
-
-      // ====== Capture + preprocess ======
-      function captureFrame() {
-        if (!video.videoWidth || !video.videoHeight) {
-          throw new Error('Video non pronto.');
-        }
-        // Capture the central region where the overlay sits (reduces noise).
-        var vw = video.videoWidth;
-        var vh = video.videoHeight;
-        var sx = vw * 0.10;
-        var sy = vh * 0.18;
-        var sw = vw * 0.80;
-        var sh = vh * 0.64;
-
-        // Scale up moderately for OCR readability.
-        var maxW = 1400;
-        var scale = Math.min(1.8, maxW / sw);
-        var dw = Math.round(sw * scale);
-        var dh = Math.round(sh * scale);
-
-        canvas.width = dw;
-        canvas.height = dh;
-        var ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-        // Draw the cropped frame
-        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, dw, dh);
-
-        // Preprocess: grayscale + higher contrast to help OCR on price tags.
-        var imageData = ctx.getImageData(0, 0, dw, dh);
-        var d = imageData.data;
-        var contrast = 1.6;   // >1 increases contrast
-        var intercept = 128 * (1 - contrast);
-        for (var i = 0; i < d.length; i += 4) {
-          // Luminance grayscale
-          var gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          // Contrast adjustment
-          gray = gray * contrast + intercept;
-          // Slight brightness lift for dark shelf photos
-          gray = gray + 8;
-          // Clamp
-          gray = gray < 0 ? 0 : (gray > 255 ? 255 : gray);
-          d[i] = d[i + 1] = d[i + 2] = gray;
-          // alpha unchanged
-        }
-        ctx.putImageData(imageData, 0, 0);
-
-        return canvas;
-      }
-
-      // ====== OCR ======
-      async function scanTag() {
-        if (busy) return;
-        clearStatus();
-
-        if (!stream) {
-          showStatus('Avvia prima la fotocamera.', 'error');
-          return;
-        }
-        if (typeof Tesseract === 'undefined') {
-          showStatus('Libreria OCR non caricata.', 'error', 'Controlla la connessione internet (serve per caricare Tesseract.js la prima volta) e ricarica la pagina.');
-          return;
-        }
-
-        busy = true;
-        scanBtn.disabled = true;
-        startCameraBtn.disabled = true;
-        scanBtn.textContent = 'Lettura in corso...';
-        showStatus('Sto leggendo il cartellino...', 'info', 'Può richiedere qualche secondo.');
-
-        try {
-          var sourceCanvas = captureFrame();
-
-          // Tesseract.js v5 API: recognize(image, lang, options)
-          var result = await Tesseract.recognize(sourceCanvas, 'ita', {
-            logger: function (m) {
-              // Show progress for feedback on slower phones
-              if (m && m.status) {
-                var pct = (typeof m.progress === 'number') ? Math.round(m.progress * 100) : null;
-                var label = m.status;
-                if (label === 'recognizing text') label = 'Riconoscimento testo';
-                if (label === 'loading language traineddata') label = 'Caricamento lingua italiana';
-                if (label === 'initializing tesseract') label = 'Inizializzazione OCR';
-                showStatus(label + (pct !== null ? ' (' + pct + '%)' : '') + '...', 'info');
-              }
-            }
-          });
-
-          var text = (result && result.data && result.data.text) ? result.data.text : '';
-          handleOcrResult(text);
-        } catch (err) {
-          console.error('OCR error:', err);
-          showStatus('Errore durante la lettura OCR.', 'error', (err && err.message) ? err.message : 'Riprova con più luce o avvicina il cartellino.');
-          // Still let the user type manually
-          openConfirmCard('', '', '');
-        } finally {
-          busy = false;
-          scanBtn.disabled = !stream;
-          startCameraBtn.disabled = false;
-          scanBtn.textContent = 'Scansiona cartellino';
-        }
-      }
-
-      function handleOcrResult(text) {
-        var cleaned = String(text || '').trim();
-        var name = pickProductName(cleaned);
-        var price = parsePrice(cleaned);
-
-        if (!cleaned) {
-          showStatus('Nessun testo riconosciuto.', 'error', 'Avvicina il cartellino, migliora la luce e riprova. Puoi anche inserire i dati manualmente.');
-          openConfirmCard('', '', '');
-          return;
-        }
-
-        if (price === null) {
-          showStatus('Testo letto, ma nessun prezzo trovato.', 'error', 'Controlla il testo grezzo e inserisci il prezzo manualmente.');
-          openConfirmCard(name, '', cleaned);
-          // Focus price field so the user can type it quickly
-          setTimeout(function () { priceInput.focus(); }, 150);
-          return;
-        }
-
-        showStatus('Cartellino letto. Controlla i dati prima di aggiungere.', 'success');
-        openConfirmCard(name, formatPriceForInput(price), cleaned);
-      }
-
-      function formatPriceForInput(value) {
-        // Show with comma for Italian users
-        return Number(value).toFixed(2).replace('.', ',');
-      }
-
-      // ====== Confirm card ======
-      function openConfirmCard(name, priceStr, rawText) {
-        nameInput.value = name || '';
-        priceInput.value = priceStr || '';
-        qtyInput.value = '1';
-        rawOcrText.textContent = rawText && rawText.trim() ? rawText : '(nessun testo)';
-        confirmCard.classList.add('show');
-        // Scroll into view on small screens
-        setTimeout(function () {
-          confirmCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }, 100);
-      }
-
-      function closeConfirmCard() {
-        confirmCard.classList.remove('show');
-      }
-
-      function addItemFromConfirm() {
-        var name = nameInput.value.trim() || 'Articolo senza nome';
-        var price = parsePrice(priceInput.value);
-        var qty = parseInt(qtyInput.value, 10);
-
-        if (price === null || !isFinite(price) || price < 0) {
-          showStatus('Prezzo non valido.', 'error', 'Inserisci un prezzo come 1,29 oppure 1.29.');
-          priceInput.focus();
-          return;
-        }
-        if (!isFinite(qty) || qty < 1) qty = 1;
-
-        items.push({
-          id: uid(),
-          name: name,
-          price: Math.round(price * 100) / 100, // store as number (euros)
-          qty: qty,
-          addedAt: new Date().toISOString()
-        });
-
-        saveItems();
-        render();
-        closeConfirmCard();
-        showStatus('Articolo aggiunto: ' + name + ' (' + formatEuro(price * qty) + ').', 'success');
-      }
-
-      // ====== List actions ======
-      function deleteItem(id) {
-        var next = [];
-        for (var i = 0; i < items.length; i++) {
-          if (items[i].id !== id) next.push(items[i]);
-        }
-        items = next;
-        saveItems();
-        render();
-      }
-
-      function clearAll() {
-        if (items.length === 0) {
-          showStatus('La lista è già vuota.', 'info');
-          return;
-        }
-        var ok = window.confirm('Svuotare tutta la lista? Questa azione non si può annullare.');
-        if (!ok) return;
-        items = [];
-        saveItems();
-        render();
-        closeConfirmCard();
-        showStatus('Lista svuotata.', 'success');
-      }
-
-      function manualAdd() {
-        clearStatus();
-        openConfirmCard('', '', '');
-        showStatus('Inserisci i dati manualmente e premi “Aggiungi”.', 'info');
-        setTimeout(function () { nameInput.focus(); }, 150);
-      }
-
-      // ====== Event wiring ======
-      startCameraBtn.addEventListener('click', startCamera);
-      scanBtn.addEventListener('click', scanTag);
-      addItemBtn.addEventListener('click', addItemFromConfirm);
-      cancelConfirmBtn.addEventListener('click', function () {
-        closeConfirmCard();
-        clearStatus();
-      });
-      manualAddBtn.addEventListener('click', manualAdd);
-      clearAllBtn.addEventListener('click', clearAll);
-
-      // Delete via event delegation
-      itemsList.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-id]');
-        if (!btn) return;
-        var id = btn.getAttribute('data-id');
-        deleteItem(id);
-      });
-
-      // Allow Enter to add from price/name fields (convenience)
-      [nameInput, priceInput, qtyInput].forEach(function (el) {
-        el.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            addItemFromConfirm();
-          }
-        });
-      });
-
-      // Stop camera when page is hidden to save battery
-      document.addEventListener('visibilitychange', function () {
-        if (document.hidden) {
-          // Keep stream reference logic simple; don't auto-restart.
-          // We stop to free camera on mobile.
-          if (stream) {
-            stopCamera();
-            scanBtn.disabled = true;
-            scanOverlay.style.display = 'none';
-            cameraPlaceholder.style.display = 'block';
-            startCameraBtn.textContent = 'Avvia fotocamera';
-            showStatus('Fotocamera in pausa (scheda in background).', 'info');
-          }
-        }
-      });
-
-      // ====== Initial render ======
-      render();
-
-      // Helpful initial message for HTTPS requirement
-      if (!isSecureContextForCamera()) {
-        showStatus('Nota: per usare la fotocamera la pagina deve essere su HTTPS (es. GitHub Pages).', 'info', 'Puoi comunque aggiungere articoli manualmente.');
-      }
-    })();
-  </script>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">GroShopper hub</span>
+      <h1>Scegli la pagina</h1>
+      <p class="subtitle">Seleziona il modello da aprire. La pagina dello scanner OCR è ora <strong>big-pickle.html</strong>.</p>
+    </header>
+
+    <main class="grid">
+      <a class="card special" href="big-pickle.html">
+        <span class="badge">BP</span>
+        <h2>big-pickle</h2>
+        <p>Scanner OCR per cartellini Eurospin, totale in euro e lista della spesa.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="claude.html">
+        <span class="badge">CL</span>
+        <h2>claude</h2>
+        <p>Pagina di Claude.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="gemini.html">
+        <span class="badge">GE</span>
+        <h2>gemini</h2>
+        <p>Pagina di Gemini.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="gpt.html">
+        <span class="badge">GT</span>
+        <h2>gpt</h2>
+        <p>Pagina di GPT.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="grok.html">
+        <span class="badge">GR</span>
+        <h2>grok</h2>
+        <p>Pagina di Grok.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+    </main>
+
+    <footer>Pubblicato su GitHub Pages · tutte le pagine nella stessa cartella</footer>
+  </div>
 </body>
 </html>
