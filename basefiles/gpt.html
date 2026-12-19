@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#e31837">
+<title>Eurospin – Spesa Smart</title>
+<style>
+:root{--red:#e31837;--dark:#202020;--green:#168447;--bg:#f3f4f6;--border:#ddd}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--dark);padding-bottom:30px}
+header{background:var(--red);color:white;padding:14px 18px;position:sticky;top:0;z-index:10;box-shadow:0 3px 8px #0003}
+.header-top{display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:21px}.total{font-size:27px;font-weight:800;margin-top:5px}.count{font-size:13px;opacity:.95}
+main{max-width:600px;margin:auto;padding:16px}
+.card{background:white;padding:16px;border-radius:14px;margin-bottom:16px;box-shadow:0 2px 6px #0000000c}
+h2{font-size:18px;margin:0 0 12px}
+video{width:100%;border-radius:10px;background:#222;max-height:340px;object-fit:cover}
+button{border:0;border-radius:10px;padding:14px 18px;font-size:16px;font-weight:700;cursor:pointer;min-height:48px}
+button:disabled{opacity:.55;cursor:wait}.primary{background:var(--red);color:white;width:100%;margin-top:12px}
+.secondary{background:#e8e8e8;color:#222}.success{background:var(--green);color:white}.danger{background:#ffe5e8;color:#a00018}
+input{width:100%;border:2px solid var(--border);border-radius:9px;padding:12px;font-size:17px;margin:5px 0 12px;background:white;color:#111}
+label{font-size:14px;font-weight:700}.fields{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.actions{display:flex;gap:10px}.actions button{flex:1}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #eee;padding:13px 0}
+.item:last-child{border-bottom:0}.item-name{font-weight:650;overflow-wrap:anywhere}
+.item-details{font-size:13px;color:#666;margin-top:4px}.item-price{font-size:17px;font-weight:800;white-space:nowrap}
+.delete{padding:9px 12px;min-height:42px;margin-left:8px}
+.raw{background:#f3f3f3;padding:10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:130px;overflow-y:auto;margin:12px 0}
+#status{font-size:14px;margin-top:10px;min-height:20px;color:#444}.hidden{display:none}
+.empty{color:#777;text-align:center;padding:20px 5px}
+#manualForm{margin-top:14px}small{color:#666}
+</style>
+</head>
+<body>
+<header><div class="header-top"><h1>🛒 Eurospin Smart</h1><span class="count" id="count">0 articoli</span></div><div class="total" id="total">0,00 €</div></header>
+<main>
+<section class="card">
+<h2>📷 Scansiona un prezzo</h2>
+<video id="video" autoplay playsinline muted></video><canvas id="canvas" class="hidden"></canvas>
+<button class="primary" id="scanBtn">📸 Scan tag</button>
+<div id="status">Avvia la fotocamera per iniziare.</div>
+</section>
+<section class="card hidden" id="confirmCard">
+<h2>Conferma prodotto</h2>
+<label for="productName">Nome prodotto</label><input id="productName" type="text" placeholder="Nome prodotto">
+<div class="fields">
+<div><label for="productPrice">Prezzo (€)</label><input id="productPrice" type="number" step="0.01" min="0" inputmode="decimal"></div>
+<div><label for="productQty">Quantità</label><input id="productQty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+</div>
+<label>Testo OCR originale</label><div class="raw" id="rawText"></div>
+<div class="actions"><button class="success" id="addScanned">Aggiungi</button><button class="secondary" id="cancelScan">Annulla</button></div>
+</section>
+<section class="card">
+<h2>🧾 Lista della spesa</h2><div id="shoppingList"><div class="empty">Nessun prodotto ancora.</div></div>
+<div class="actions" style="margin-top:15px"><button class="secondary" id="manualBtn">＋ Manuale</button><button class="danger" id="clearBtn">Svuota tutto</button></div>
+<div id="manualForm" class="hidden"><hr style="border:0;border-top:1px solid #ddd;margin:15px 0">
+<label for="manualName">Prodotto</label><input id="manualName" placeholder="Nome prodotto">
+<div class="fields">
+<div><label for="manualPrice">Prezzo (€)</label><input id="manualPrice" type="number" min="0" step="0.01" inputmode="decimal"></div>
+<div><label for="manualQty">Quantità</label><input id="manualQty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+</div>
+<div class="actions"><button class="success" id="addManual">Aggiungi</button><button class="secondary" id="cancelManual">Annulla</button></div>
+</div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let items=[],stream=null,worker=null,scanning=false;
+const euro=value=>value.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+function save(){localStorage.setItem('eurospin-shopping-list',JSON.stringify(items))}
+function load(){try{items=JSON.parse(localStorage.getItem('eurospin-shopping-list')||'[]');if(!Array.isArray(items))items=[]}catch{items=[]}render()}
+function render(){
+ const total=items.reduce((s,x)=>s+x.price*x.qty,0),count=items.reduce((s,x)=>s+x.qty,0);
+ $('total').textContent=euro(total);$('count').textContent=count+(count===1?' articolo':' articoli');
+ const list=$('shoppingList');list.innerHTML='';
+ if(!items.length){list.innerHTML='<div class="empty">Nessun prodotto ancora.</div>';return}
+ items.forEach(item=>{
+  const row=document.createElement('div');row.className='item';
+  const info=document.createElement('div');info.style.flex='1';
+  const name=document.createElement('div');name.className='item-name';name.textContent=item.name;
+  const details=document.createElement('div');details.className='item-details';details.textContent=item.qty+' × '+euro(item.price);info.append(name,details);
+  const right=document.createElement('div');right.style.display='flex';right.style.alignItems='center';
+  const price=document.createElement('span');price.className='item-price';price.textContent=euro(item.price*item.qty);
+  const del=document.createElement('button');del.className='danger delete';del.textContent='✕';del.setAttribute('aria-label','Elimina '+item.name);
+  del.onclick=()=>{items=items.filter(x=>x.id!==item.id);save();render()};right.append(price,del);row.append(info,right);list.appendChild(row);
+ });
+}
+async function startCamera(){
+ if(!navigator.mediaDevices?.getUserMedia){$('status').textContent='Fotocamera non disponibile. Usa HTTPS e un browser compatibile.';return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});$('video').srcObject=stream;$('status').textContent='Fotocamera pronta. Inquadra il cartellino.'}
+ catch{$('status').textContent='Impossibile accedere alla fotocamera. Controlla i permessi del browser.'}
+}
+async function getWorker(){
+ if(worker)return worker;$('status').textContent='Caricamento motore OCR italiano...';
+ worker=await Tesseract.createWorker('ita',1,{logger:m=>{if(m.status==='recognizing text')$('status').textContent='Lettura testo: '+Math.round(m.progress*100)+'%'}});return worker;
+}
+function processImage(){
+ const video=$('video'),canvas=$('canvas'),width=video.videoWidth,height=video.videoHeight;
+ if(!width||!height)throw Error('Fotocamera non ancora pronta.');
+ canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(video,0,0,width,height);
+ const image=ctx.getImageData(0,0,width,height),data=image.data;
+ for(let i=0;i<data.length;i+=4){const gray=.299*data[i]+.587*data[i+1]+.114*data[i+2],contrast=Math.max(0,Math.min(255,(gray-128)*1.8+128));data[i]=data[i+1]=data[i+2]=contrast}
+ ctx.putImageData(image,0,0);return canvas;
+}
+function parsePrice(text){const matches=text.match(/(?<!\d)(?:\d{1,4}[,.]\d{2})(?!\d)/g);if(!matches)return null;const price=Number(matches[0].replace(',','.'));return Number.isFinite(price)?price:null}
+function parseName(text){
+ for(const line of text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)){
+  if(/^\d+[,.]?\d*\s*€?$/.test(line)||line.length<3)continue;
+  const cleaned=line.replace(/€|EUR/gi,'').replace(/\s+/g,' ').trim();if(cleaned.length>=3)return cleaned;
+ }return 'Prodotto';
+}
+async function scanTag(){
+ if(scanning)return;if(!stream){await startCamera();if(!stream)return}
+ if(!$('video').videoWidth){$('status').textContent='Attendi che la fotocamera sia pronta.';return}
+ scanning=true;$('scanBtn').disabled=true;$('confirmCard').classList.add('hidden');
+ try{
+  const canvas=processImage(),ocr=await getWorker();$('status').textContent='Analisi del cartellino...';
+  const result=await ocr.recognize(canvas),raw=result.data.text||'',price=parsePrice(raw);
+  if(price===null){$('status').textContent='Non ho trovato un prezzo. Avvicina la fotocamera e riprova.';return}
+  $('productName').value=parseName(raw);$('productPrice').value=price.toFixed(2);$('productQty').value=1;$('rawText').textContent=raw||'Nessun testo riconosciuto.';
+  $('confirmCard').classList.remove('hidden');$('status').textContent='Prezzo trovato! Controlla i dati prima di aggiungere.';
+  $('confirmCard').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(error){console.error(error);$('status').textContent='Errore durante la scansione. Riprova con più luce e meno riflessi.'}
+ finally{scanning=false;$('scanBtn').disabled=false}
+}
+function addItem(name,price,qty){
+ name=name.trim();price=Number(price);qty=Number(qty);
+ if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(qty)||qty<1){alert('Controlla nome, prezzo e quantità.');return false}
+ items.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name,price,qty});save();render();return true;
+}
+$('scanBtn').onclick=scanTag;
+$('addScanned').onclick=()=>{if(addItem($('productName').value,$('productPrice').value,$('productQty').value)){$('confirmCard').classList.add('hidden');$('status').textContent='Prodotto aggiunto alla lista!'}};
+$('cancelScan').onclick=()=>{$('confirmCard').classList.add('hidden');$('status').textContent='Scansione annullata.'};
+$('manualBtn').onclick=()=>$('manualForm').classList.toggle('hidden');
+$('cancelManual').onclick=()=>$('manualForm').classList.add('hidden');
+$('addManual').onclick=()=>{if(addItem($('manualName').value,$('manualPrice').value,$('manualQty').value)){$('manualName').value='';$('manualPrice').value='';$('manualQty').value=1;$('manualForm').classList.add('hidden')}};
+$('clearBtn').onclick=()=>{if(items.length&&confirm('Vuoi davvero eliminare tutti i prodotti?')){items=[];save();render()}};
+load();startCamera();
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(track=>track.stop())});
+</script>
+</body>
+</html>

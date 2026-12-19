@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Eurospin Scanner</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #f4f6f8; color: #1a1a1a; padding-bottom: 40px; }
+  header {
+    position: sticky; top: 0; z-index: 10; background: #004494; color: #fff;
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  }
+  #total { font-size: 1.7rem; font-weight: 800; }
+  #count { font-size: 0.95rem; opacity: 0.9; }
+  main { padding: 12px; max-width: 480px; margin: 0 auto; }
+  .cam-wrap {
+    position: relative; width: 100%; aspect-ratio: 4/3; background: #000;
+    border-radius: 12px; overflow: hidden; margin-bottom: 10px;
+  }
+  video { width: 100%; height: 100%; object-fit: cover; }
+  button {
+    width: 100%; padding: 14px; font-size: 1.05rem; font-weight: 700;
+    border: none; border-radius: 10px; cursor: pointer; margin-bottom: 10px;
+  }
+  button:disabled { opacity: 0.6; }
+  .btn-primary { background: #e30613; color: #fff; }
+  .btn-secondary { background: #e2e8f0; color: #1a1a1a; }
+  .btn-add { background: #16a34a; color: #fff; }
+  .btn-danger { background: #fee2e2; color: #b91c1c; }
+  .row { display: flex; gap: 8px; }
+  .card {
+    background: #fff; border-radius: 12px; padding: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 12px;
+  }
+  #err { color: #b91c1c; background: #fee2e2; padding: 10px; border-radius: 8px; margin-bottom: 10px; display: none; font-size: 0.95rem; }
+  label { display: block; font-size: 0.85rem; color: #555; margin-bottom: 4px; font-weight: 600; }
+  input {
+    width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #cbd5e1;
+    border-radius: 8px; margin-bottom: 10px;
+  }
+  pre {
+    background: #f1f5f9; padding: 8px; border-radius: 6px; font-size: 0.78rem;
+    white-space: pre-wrap; max-height: 90px; overflow-y: auto; margin: 0 0 10px 0;
+  }
+  .item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #e2e8f0; gap: 8px;
+  }
+  .item:last-child { border-bottom: none; }
+  .item-info { flex: 1; min-width: 0; }
+  .item-name { font-weight: 600; word-break: break-word; }
+  .item-meta { font-size: 0.85rem; color: #64748b; }
+  .item-price { font-weight: 700; white-space: nowrap; }
+  .del-btn {
+    width: auto; padding: 8px 12px; margin: 0; background: #fee2e2;
+    color: #b91c1c; font-size: 0.9rem;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div id="count">0 items</div>
+  </div>
+  <div id="total">0,00 €</div>
+</header>
+
+<main>
+  <div id="err"></div>
+
+  <div class="cam-wrap">
+    <video id="video" autoplay playsinline muted></video>
+  </div>
+  <button id="scanBtn" class="btn-primary">Scan tag</button>
+
+  <div id="editor" class="card hidden">
+    <label for="fName">Product name</label>
+    <input id="fName" type="text" placeholder="e.g. Pasta Barilla">
+    <div class="row">
+      <div style="flex:2">
+        <label for="fPrice">Price (€)</label>
+        <input id="fPrice" type="number" step="0.01" min="0" inputmode="decimal" placeholder="1.29">
+      </div>
+      <div style="flex:1">
+        <label for="fQty">Qty</label>
+        <input id="fQty" type="number" min="1" value="1" inputmode="numeric">
+      </div>
+    </div>
+    <label>Raw text read</label>
+    <pre id="rawText"></pre>
+    <div class="row">
+      <button id="addBtn" class="btn-add" style="flex:2;margin:0">Add</button>
+      <button id="cancelBtn" class="btn-secondary" style="flex:1;margin:0">Cancel</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <button id="manualBtn" class="btn-secondary">Add manually</button>
+    <button id="clearBtn" class="btn-danger">Clear all</button>
+  </div>
+
+  <div id="list" class="card"></div>
+</main>
+
+<canvas id="canvas" class="hidden"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = 'eurospin_cart_v1';
+let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let stream = null;
+
+function fmt(n) {
+  return n.toFixed(2).replace('.', ',') + ' €';
+}
+
+function showErr(msg) {
+  const el = $('err');
+  el.textContent = msg || '';
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  render();
+}
+
+function render() {
+  const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const qtySum = items.reduce((s, i) => s + i.qty, 0);
+  $('total').textContent = fmt(total);
+  $('count').textContent = `${qtySum} ${qtySum === 1 ? 'item' : 'items'}`;
+  const list = $('list');
+  if (!items.length) {
+    list.innerHTML = '<div style="color:#64748b;text-align:center;padding:8px">Cart is empty</div>';
+    return;
+  }
+  list.innerHTML = items.map((it, idx) => `
+    <div class="item">
+      <div class="item-info">
+        <div class="item-name">${it.name.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>
+        <div class="item-meta">${it.qty} × ${fmt(it.price)}</div>
+      </div>
+      <div class="item-price">${fmt(it.price * it.qty)}</div>
+      <button class="del-btn" onclick="delItem(${idx})">✕</button>
+    </div>
+  `).join('');
+}
+
+window.delItem = idx => {
+  items.splice(idx, 1);
+  save();
+};
+
+async function initCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } }, audio: false
+    });
+    $('video').srcObject = stream;
+  } catch (e) {
+    showErr('Camera access denied or unavailable. Use HTTPS and allow camera permission, or use "Add manually".');
+  }
+}
+
+function openEditor(name = '', price = '', raw = '') {
+  $('fName').value = name;
+  $('fPrice').value = price;
+  $('fQty').value = 1;
+  $('rawText').textContent = raw || '(manual entry)';
+  $('editor').classList.remove('hidden');
+}
+
+function parseTag(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const priceMatch = text.match(/(\d{1,3}[.,]\d{2})/);
+  const price = priceMatch ? parseFloat(priceMatch[1].replace(',', '.')).toFixed(2) : '';
+  const nameLine = lines.find(l => /[a-zA-ZÀ-ÿ]{3,}/.test(l) && !/^(€|eur|al kg|al lt|offert|scont)/i.test(l)) || '';
+  return { name: nameLine, price };
+}
+
+$('scanBtn').onclick = async () => {
+  showErr('');
+  const video = $('video');
+  if (!video.videoWidth) return showErr('Camera not ready yet.');
+  const btn = $('scanBtn');
+  btn.disabled = true;
+  btn.textContent = 'Reading tag...';
+  try {
+    const canvas = $('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const { data: { text } } = await Tesseract.recognize(canvas, 'ita');
+    const { name, price } = parseTag(text);
+    openEditor(name, price, text);
+    if (!price) showErr('No price found in the text. Please enter it manually.');
+  } catch (e) {
+    showErr('OCR failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Scan tag';
+  }
+};
+
+$('manualBtn').onclick = () => { showErr(''); openEditor(); };
+$('cancelBtn').onclick = () => $('editor').classList.add('hidden');
+
+$('addBtn').onclick = () => {
+  const name = $('fName').value.trim() || 'Unnamed product';
+  const price = parseFloat($('fPrice').value.replace(',', '.'));
+  const qty = parseInt($('fQty').value, 10) || 1;
+  if (isNaN(price) || price < 0) return showErr('Enter a valid price.');
+  items.unshift({ name, price, qty });
+  $('editor').classList.add('hidden');
+  showErr('');
+  save();
+};
+
+$('clearBtn').onclick = () => {
+  if (items.length && confirm('Clear all items from the list?')) {
+    items = [];
+    save();
+  }
+};
+
+render();
+initCamera();
+</script>
+</body>
+</html>
