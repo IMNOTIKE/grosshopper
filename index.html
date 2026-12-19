@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1720">
+  <title>Scegli la pagina</title>
+  <style>
+    :root {
+      --bg: #0f1720;
+      --surface: #1a2530;
+      --surface2: #22313e;
+      --ink: #f4f8fb;
+      --muted: #a9b7c4;
+      --line: #2b3d4b;
+      --accent: #4ade80;
+      --accent2: #38bdf8;
+      --danger: #f87171;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(74,222,128,.12), transparent 60%),
+        radial-gradient(700px 500px at 95% 0%, rgba(56,189,248,.10), transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.35;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 40px 18px 64px; }
+    header { text-align: center; margin-bottom: 28px; }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(74,222,128,.1);
+      border: 1px solid rgba(74,222,128,.25);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(30px, 6vw, 48px); margin: 0 0 10px; letter-spacing: -.02em; }
+    .subtitle { color: var(--muted); font-size: 16px; margin: 0 auto; max-width: 620px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: linear-gradient(180deg, var(--surface2), var(--surface));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      min-height: 170px;
+      color: inherit;
+      text-decoration: none;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+      box-shadow: 0 8px 24px rgba(0,0,0,.18);
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 12px 30px rgba(74,222,128,.12); }
+    .card:active { transform: translateY(0); }
+    .card:focus-visible { outline: 3px solid var(--accent2); outline-offset: 3px; }
+    .badge {
+      width: 46px; height: 46px;
+      border-radius: 14px;
+      display: grid; place-items: center;
+      font-weight: 900; font-size: 18px;
+      background: rgba(74,222,128,.12);
+      color: var(--accent);
+      border: 1px solid rgba(74,222,128,.3);
+    }
+    .card h2 { margin: 0; font-size: 22px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+    .go {
+      font-weight: 800; font-size: 14px; color: var(--accent);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .go::after { content: "→"; font-size: 18px; }
+    .special { border-color: rgba(56,189,248,.4); }
+    .special .badge { background: rgba(56,189,248,.12); color: var(--accent2); border-color: rgba(56,189,248,.3); }
+    .special .go { color: var(--accent2); }
+    footer { text-align: center; color: #6f8293; font-size: 13px; margin-top: 34px; }
+    @media (max-width: 420px) {
+      .wrap { padding: 26px 14px 48px; }
+      .card { min-height: 150px; padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">GroShopper hub</span>
+      <h1>Scegli la pagina</h1>
+      <p class="subtitle">Seleziona il modello da aprire. La pagina dello scanner OCR è ora <strong>big-pickle.html</strong>.</p>
+    </header>
+
+    <main class="grid">
+      <a class="card special" href="big-pickle.html">
+        <span class="badge">BP</span>
+        <h2>big-pickle</h2>
+        <p>Scanner OCR per cartellini Eurospin, totale in euro e lista della spesa.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="claude.html">
+        <span class="badge">CL</span>
+        <h2>claude</h2>
+        <p>Pagina di Claude.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="gemini.html">
+        <span class="badge">GE</span>
+        <h2>gemini</h2>
+        <p>Pagina di Gemini.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="gpt.html">
+        <span class="badge">GT</span>
+        <h2>gpt</h2>
+        <p>Pagina di GPT.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+      <a class="card" href="grok.html">
+        <span class="badge">GR</span>
+        <h2>grok</h2>
+        <p>Pagina di Grok.</p>
+        <span class="go">Apri la pagina</span>
+      </a>
+    </main>
+
+    <footer>Pubblicato su GitHub Pages · tutte le pagine nella stessa cartella</footer>
+  </div>
+</body>
+</html>

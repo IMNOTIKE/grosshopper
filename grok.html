@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Eurospin Scanner</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#f4f4f4;color:#222;min-height:100dvh;display:flex;flex-direction:column;overflow-x:hidden}
+  header{position:sticky;top:0;z-index:20;background:#1a7a3a;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  header .total{font-size:1.6rem;font-weight:700}
+  header .count{font-size:.95rem;opacity:.9}
+  main{flex:1;padding:12px;padding-bottom:90px}
+  #camera-box{position:relative;width:100%;aspect-ratio:4/3;background:#111;border-radius:12px;overflow:hidden;margin-bottom:12px}
+  #video{width:100%;height:100%;object-fit:cover}
+  #canvas{display:none}
+  .btn{display:block;width:100%;padding:16px;font-size:1.15rem;font-weight:600;border:none;border-radius:12px;cursor:pointer;margin-bottom:10px}
+  .btn-primary{background:#1a7a3a;color:#fff}
+  .btn-secondary{background:#e8e8e8;color:#222}
+  .btn-danger{background:#c0392b;color:#fff}
+  .btn-small{padding:10px 14px;font-size:.95rem;width:auto;display:inline-block;margin:0}
+  .item-list{list-style:none}
+  .item{background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .item-info{flex:1;min-width:0}
+  .item-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item-meta{font-size:.9rem;color:#555;margin-top:2px}
+  .item-actions{display:flex;gap:6px;margin-left:8px}
+  .actions-bar{display:flex;gap:8px;margin:12px 0}
+  .actions-bar .btn{flex:1;margin:0}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:none;align-items:flex-end;justify-content:center}
+  .overlay.open{display:flex}
+  .card{background:#fff;width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:20px 16px 28px;max-height:90dvh;overflow-y:auto}
+  .card h2{font-size:1.2rem;margin-bottom:14px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:.85rem;color:#555;margin-bottom:4px}
+  .field input,.field textarea{width:100%;padding:12px;font-size:1.05rem;border:1px solid #ccc;border-radius:8px}
+  .field textarea{height:70px;resize:vertical;font-family:inherit}
+  .card-actions{display:flex;gap:10px;margin-top:16px}
+  .card-actions .btn{flex:1;margin:0}
+  .error{background:#fdecea;color:#c0392b;padding:12px;border-radius:8px;margin-bottom:12px;font-size:.95rem;display:none}
+  .status{text-align:center;padding:8px;font-size:.9rem;color:#555}
+  @media(min-width:480px){.overlay{align-items:center}.card{border-radius:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="total" id="total">0,00 €</div>
+    <div class="count" id="count">0 prodotti</div>
+  </div>
+</header>
+<main>
+  <div id="error" class="error"></div>
+  <div id="camera-box">
+    <video id="video" playsinline muted></video>
+    <canvas id="canvas"></canvas>
+  </div>
+  <div class="status" id="status">Avvia la fotocamera</div>
+  <button class="btn btn-primary" id="btn-scan" disabled>Scansiona etichetta</button>
+  <div class="actions-bar">
+    <button class="btn btn-secondary" id="btn-manual">Aggiungi manualmente</button>
+    <button class="btn btn-danger" id="btn-clear">Svuota tutto</button>
+  </div>
+  <ul class="item-list" id="list"></ul>
+</main>
+
+<!-- Confirmation modal -->
+<div class="overlay" id="modal">
+  <div class="card">
+    <h2>Conferma prodotto</h2>
+    <div class="field">
+      <label>Nome</label>
+      <input type="text" id="m-name">
+    </div>
+    <div class="field">
+      <label>Prezzo (€)</label>
+      <input type="text" id="m-price" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label>Quantità</label>
+      <input type="number" id="m-qty" value="1" min="1" step="1">
+    </div>
+    <div class="field">
+      <label>Testo grezzo OCR</label>
+      <textarea id="m-raw" readonly></textarea>
+    </div>
+    <div class="card-actions">
+      <button class="btn btn-secondary" id="m-cancel">Annulla</button>
+      <button class="btn btn-primary" id="m-add">Aggiungi</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+(function(){
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d',{willReadFrequently:true});
+  const btnScan = document.getElementById('btn-scan');
+  const btnManual = document.getElementById('btn-manual');
+  const btnClear = document.getElementById('btn-clear');
+  const listEl = document.getElementById('list');
+  const totalEl = document.getElementById('total');
+  const countEl = document.getElementById('count');
+  const errorEl = document.getElementById('error');
+  const statusEl = document.getElementById('status');
+  const modal = document.getElementById('modal');
+  const mName = document.getElementById('m-name');
+  const mPrice = document.getElementById('m-price');
+  const mQty = document.getElementById('m-qty');
+  const mRaw = document.getElementById('m-raw');
+  const mCancel = document.getElementById('m-cancel');
+  const mAdd = document.getElementById('m-add');
+
+  let stream = null;
+  let items = [];
+  let pending = null;
+
+  // ---------- storage ----------
+  function load(){
+    try{
+      const raw = localStorage.getItem('eurospin_cart');
+      items = raw ? JSON.parse(raw) : [];
+    }catch(e){items=[];}
+    render();
+  }
+  function save(){
+    localStorage.setItem('eurospin_cart',JSON.stringify(items));
+  }
+
+  // ---------- format ----------
+  function fmtEuro(n){
+    return n.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+  }
+  function parsePrice(str){
+    if(!str) return null;
+    // accept 1,29  1.29  12,90  12.90  €1,29 etc.
+    const cleaned = String(str).replace(/[^\d,.]/g,'').replace(',','.');
+    const n = parseFloat(cleaned);
+    return isNaN(n) ? null : Math.round(n*100)/100;
+  }
+
+  // ---------- UI ----------
+  function showError(msg){
+    errorEl.textContent = msg;
+    errorEl.style.display = msg ? 'block' : 'none';
+  }
+  function setStatus(msg){statusEl.textContent = msg;}
+
+  function render(){
+    listEl.innerHTML = '';
+    let total = 0;
+    items.forEach((it,idx)=>{
+      const sub = it.price * it.qty;
+      total += sub;
+      const li = document.createElement('li');
+      li.className = 'item';
+      li.innerHTML = `
+        <div class="item-info">
+          <div class="item-name">${escapeHtml(it.name)}</div>
+          <div class="item-meta">${fmtEuro(it.price)} × ${it.qty} = ${fmtEuro(sub)}</div>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-danger btn-small" data-i="${idx}">Elimina</button>
+        </div>`;
+      listEl.appendChild(li);
+    });
+    totalEl.textContent = fmtEuro(total);
+    countEl.textContent = items.length + (items.length===1 ? ' prodotto' : ' prodotti');
+    listEl.querySelectorAll('[data-i]').forEach(btn=>{
+      btn.onclick = ()=>{
+        items.splice(+btn.dataset.i,1);
+        save();render();
+      };
+    });
+  }
+  function escapeHtml(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ---------- camera ----------
+  async function startCamera(){
+    showError('');
+    setStatus('Richiesta fotocamera…');
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({
+        video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},
+        audio:false
+      });
+      video.srcObject = stream;
+      await video.play();
+      btnScan.disabled = false;
+      setStatus('Inquadra l’etichetta e premi Scansiona');
+    }catch(e){
+      showError('Fotocamera non disponibile o permesso negato. Controlla le impostazioni del browser.');
+      setStatus('Fotocamera non attiva');
+      btnScan.disabled = true;
+    }
+  }
+
+  // ---------- image preprocess ----------
+  function preprocess(srcW,srcH){
+    // draw full frame
+    canvas.width = srcW;
+    canvas.height = srcH;
+    ctx.drawImage(video,0,0,srcW,srcH);
+    const img = ctx.getImageData(0,0,srcW,srcH);
+    const d = img.data;
+    // grayscale + simple contrast stretch
+    let min=255,max=0;
+    for(let i=0;i<d.length;i+=4){
+      const g = 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+      d[i]=d[i+1]=d[i+2]=g;
+      if(g<min)min=g;if(g>max)max=g;
+    }
+    const range = max-min || 1;
+    for(let i=0;i<d.length;i+=4){
+      let v = ((d[i]-min)/range)*255;
+      // extra contrast
+      v = Math.max(0,Math.min(255,(v-128)*1.4+128));
+      d[i]=d[i+1]=d[i+2]=v;
+    }
+    ctx.putImageData(img,0,0);
+    return canvas;
+  }
+
+  // ---------- OCR ----------
+  async function runOCR(){
+    if(!stream) return;
+    btnScan.disabled = true;
+    setStatus('Lettura in corso…');
+    showError('');
+    try{
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      if(!w||!h) throw new Error('Video non pronto');
+      const processed = preprocess(w,h);
+      const {data:{text}} = await Tesseract.recognize(processed,'ita',{
+        logger: m => {if(m.status==='recognizing text') setStatus('OCR… '+Math.round(m.progress*100)+'%');}
+      });
+      const raw = (text||'').trim();
+      const parsed = extractNameAndPrice(raw);
+      if(parsed.price==null){
+        showError('Nessun prezzo trovato. Riprova avvicinandoti o migliorando la luce.');
+        setStatus('Nessun prezzo rilevato');
+        openModal({name:parsed.name||'',price:'',qty:1,raw});
+      }else{
+        openModal({name:parsed.name||'Prodotto',price:parsed.price,qty:1,raw});
+        setStatus('Controlla e conferma');
+      }
+    }catch(e){
+      showError('Errore OCR: '+(e.message||e));
+      setStatus('Errore');
+    }finally{
+      btnScan.disabled = false;
+    }
+  }
+
+  function extractNameAndPrice(text){
+    const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>1);
+    // price patterns: 1,29  12.90  3,50 €  € 4,99  etc.
+    const priceRe = /(?:€\s*)?(\d{1,3}(?:[.,]\d{2}))\s*(?:€)?/g;
+    let price = null;
+    let priceLineIdx = -1;
+    for(let i=0;i<lines.length;i++){
+      const matches = [...lines[i].matchAll(priceRe)];
+      if(matches.length){
+        // take the last reasonable price on the line (often the unit price)
+        for(const m of matches){
+          const p = parsePrice(m[1]);
+          if(p!==null && p>0 && p<1000){
+            price = p;
+            priceLineIdx = i;
+          }
+        }
+      }
+    }
+    // name = first meaningful line that is not pure price / numbers
+    let name = '';
+    for(let i=0;i<lines.length;i++){
+      if(i===priceLineIdx) continue;
+      const l = lines[i];
+      if(/^\d+([.,]\d+)?$/.test(l)) continue;
+      if(/^[€\s\d.,]+$/.test(l)) continue;
+      if(l.length<3) continue;
+      name = l.replace(/[^\wÀ-ÿ\s\-']/gi,' ').replace(/\s+/g,' ').trim();
+      if(name.length>=3) break;
+    }
+    return {name,price};
+  }
+
+  // ---------- modal ----------
+  function openModal(data){
+    pending = data;
+    mName.value = data.name||'';
+    mPrice.value = data.price!=='' && data.price!=null ? String(data.price).replace('.',',') : '';
+    mQty.value = data.qty||1;
+    mRaw.value = data.raw||'';
+    modal.classList.add('open');
+  }
+  function closeModal(){
+    modal.classList.remove('open');
+    pending = null;
+  }
+  mCancel.onclick = closeModal;
+  mAdd.onclick = ()=>{
+    const name = mName.value.trim() || 'Prodotto';
+    const price = parsePrice(mPrice.value);
+    const qty = Math.max(1,parseInt(mQty.value,10)||1);
+    if(price==null || price<=0){
+      showError('Inserisci un prezzo valido (es. 1,29)');
+      return;
+    }
+    items.push({name,price,qty});
+    save();render();
+    closeModal();
+    showError('');
+    setStatus('Aggiunto. Inquadra il prossimo.');
+  };
+
+  // ---------- buttons ----------
+  btnScan.onclick = runOCR;
+  btnManual.onclick = ()=>openModal({name:'',price:'',qty:1,raw:''});
+  btnClear.onclick = ()=>{
+    if(items.length===0) return;
+    if(confirm('Eliminare tutti i prodotti dalla lista?')){
+      items=[];save();render();
+    }
+  };
+
+  // start
+  load();
+  startCamera();
+})();
+</script>
+</body>
+</html>

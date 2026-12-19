@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b4fd0">
+<title>Spesa Eurospin</title>
+<style>
+  :root{--fg:#111;--mut:#444;--pri:#0b4fd0;--danger:#b00020;--ok:#0a7a2f;--line:#aab2bf;--card:#eef1f6}
+  *{box-sizing:border-box}
+  body{margin:0;font:18px/1.35 system-ui,-apple-system,sans-serif;color:var(--fg);background:#fff;
+       padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  /* Sticky header: total + count */
+  header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;display:flex;justify-content:space-between;
+         align-items:baseline;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+  #total{font-size:36px;font-weight:800}
+  #count{font-size:18px;font-weight:600}
+  main{padding:12px 14px;max-width:560px;margin:0 auto}
+  .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:48vh;width:100%}
+  video{width:100%;height:100%;object-fit:cover;display:block}
+  .busy{position:absolute;inset:0;background:rgba(0,0,0,.65);color:#fff;display:none;align-items:center;
+        justify-content:center;font-weight:700;text-align:center;padding:16px}
+  button{font:inherit;font-weight:700;min-height:56px;border-radius:14px;border:2px solid var(--fg);background:#fff;
+         color:var(--fg);padding:0 16px;cursor:pointer}
+  button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  button.dng{border-color:var(--danger);color:var(--danger)}
+  button:disabled{opacity:.5}
+  .big{width:100%;font-size:22px;min-height:68px;margin:12px 0 8px}
+  .row{display:flex;gap:10px;margin:8px 0}.row>*{flex:1}
+  #err{display:none;background:#ffe3e6;border:2px solid var(--danger);color:#600010;border-radius:12px;
+       padding:12px;margin:10px 0;font-weight:600}
+  ul{list-style:none;margin:12px 0;padding:0}
+  li{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:10px 10px 10px 14px;margin-bottom:8px}
+  li .t{flex:1;min-width:0}.t b{display:block;overflow-wrap:anywhere}
+  .t small{color:var(--mut);font-size:16px}
+  .sum{font-weight:800;white-space:nowrap}
+  li button{min-width:56px;padding:0;font-size:24px}
+  .empty{color:var(--mut);text-align:center;padding:20px 0}
+  /* Confirmation card (bottom sheet) */
+  #sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:10}
+  .card{background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:20px 20px 0 0;padding:16px;
+        max-height:92vh;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  label{display:block;font-weight:700;margin:10px 0 4px}
+  input,textarea{width:100%;font:inherit;font-size:22px;min-height:56px;padding:8px 12px;border:2px solid var(--line);
+                 border-radius:12px;color:var(--fg)}
+  textarea{font-size:14px;min-height:90px;background:var(--card)}
+  .qty{display:flex;gap:10px}.qty input{text-align:center}.qty button{width:64px;font-size:28px;padding:0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .chips button{min-height:44px;font-size:17px;border-radius:22px}
+  #warn{display:none;background:#fff4d6;border:2px solid #b07a00;border-radius:12px;padding:10px;margin-bottom:8px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div id="total">0,00 €</div>
+  <div id="count">0 articoli</div>
+</header>
+
+<main>
+  <div class="cam">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="busy" id="busy"></div>
+  </div>
+  <button class="pri big" id="scanBtn">📷 Scansiona cartellino</button>
+  <div id="err" role="alert"></div>
+
+  <div class="row">
+    <button id="manualBtn">✏️ Aggiungi a mano</button>
+    <button class="dng" id="clearBtn">🗑 Svuota tutto</button>
+  </div>
+
+  <ul id="list"></ul>
+</main>
+
+<!-- Confirmation card: nothing is added until "Aggiungi" -->
+<div id="sheet">
+  <div class="card">
+    <h2 id="cardTitle" style="margin:0 0 6px">Conferma prodotto</h2>
+    <div id="warn"></div>
+    <label for="fName">Nome</label>
+    <input id="fName" autocomplete="off">
+    <label for="fPrice">Prezzo (€)</label>
+    <input id="fPrice" inputmode="decimal" placeholder="0,00">
+    <div class="chips" id="chips"></div>
+    <label>Quantità</label>
+    <div class="qty">
+      <button id="qMinus" aria-label="Meno">−</button>
+      <input id="fQty" inputmode="numeric" value="1">
+      <button id="qPlus" aria-label="Più">+</button>
+    </div>
+    <div id="rawWrap">
+      <label for="fRaw">Testo OCR grezzo</label>
+      <textarea id="fRaw" readonly></textarea>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="cancelBtn">Annulla</button>
+      <button class="pri" id="addBtn">Aggiungi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+const KEY = "spesa-eurospin-v1";
+
+/* ---------- State & storage (prices kept in cents to avoid float errors) ---------- */
+let items = load();
+function load(){ try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } }
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(items)); }
+  catch { showErr("Impossibile salvare la lista su questo browser (modalità privata o memoria piena)."); }
+}
+const fmt = c => new Intl.NumberFormat("it-IT", {style:"currency", currency:"EUR"}).format(c/100);
+
+/* ---------- UI helpers ---------- */
+function showErr(msg){ const e=$("err"); e.textContent=msg; e.style.display=msg?"block":"none"; }
+function setBusy(on, txt){ const b=$("busy"); b.style.display=on?"flex":"none"; b.textContent=txt||""; $("scanBtn").disabled=on; }
+
+function render(){
+  const ul = $("list"); ul.innerHTML = "";
+  if(!items.length){
+    const li=document.createElement("div"); li.className="empty"; li.textContent="Nessun prodotto. Scansiona un cartellino!";
+    ul.appendChild(li);
+  }
+  items.forEach(it=>{
+    const li=document.createElement("li");
+    const t=document.createElement("div"); t.className="t";
+    const b=document.createElement("b"); b.textContent=it.name;
+    const s=document.createElement("small"); s.textContent=`${it.qty} × ${fmt(it.cents)}`;
+    t.append(b,s);
+    const sum=document.createElement("div"); sum.className="sum"; sum.textContent=fmt(it.cents*it.qty);
+    const del=document.createElement("button"); del.textContent="✕"; del.className="dng"; del.setAttribute("aria-label","Elimina "+it.name);
+    del.onclick=()=>{ items=items.filter(x=>x.id!==it.id); save(); render(); };
+    li.append(t,sum,del); ul.appendChild(li);
+  });
+  const total = items.reduce((a,i)=>a+i.cents*i.qty,0);
+  const n = items.reduce((a,i)=>a+i.qty,0);
+  $("total").textContent = fmt(total);
+  $("count").textContent = n + (n===1?" articolo":" articoli");
+}
+
+/* ---------- Camera ---------- */
+const video = $("video"); let stream = null;
+async function startCam(){
+  showErr("");
+  if(!window.isSecureContext){
+    return showErr("La fotocamera richiede HTTPS. Apri la pagina da un indirizzo https:// (es. GitHub Pages), non da file locale o http.");
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    return showErr("Questo browser non supporta l'accesso alla fotocamera. Prova con Safari o Chrome aggiornati.");
+  }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:"environment"}, width:{ideal:1920}, height:{ideal:1080}}, audio:false });
+    video.srcObject = stream; await video.play();
+  }catch(e){
+    const m = {
+      NotAllowedError:"Accesso alla fotocamera negato. Consentilo nelle impostazioni del sito/browser e ricarica la pagina.",
+      PermissionDeniedError:"Accesso alla fotocamera negato. Consentilo nelle impostazioni del sito/browser e ricarica la pagina.",
+      NotFoundError:"Nessuna fotocamera trovata su questo dispositivo.",
+      NotReadableError:"La fotocamera è in uso da un'altra app. Chiudila e ricarica la pagina.",
+      OverconstrainedError:"Fotocamera posteriore non disponibile."
+    };
+    showErr(m[e.name] || ("Errore fotocamera: " + (e.message||e.name)));
+  }
+}
+
+/* ---------- Image preprocessing: grayscale + contrast stretch ---------- */
+function preprocess(ctx, W, H){
+  const im = ctx.getImageData(0,0,W,H), d = im.data, hist = new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4){
+    const g = (0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]) | 0;
+    d[i]=g; hist[g]++;
+  }
+  // Ignore the darkest/brightest 2% so glare spots don't flatten the contrast
+  const total = W*H; let acc=0, lo=0, hi=255;
+  for(let v=0;v<256;v++){ acc+=hist[v]; if(acc>=total*0.02){ lo=v; break; } }
+  acc=0;
+  for(let v=255;v>=0;v--){ acc+=hist[v]; if(acc>=total*0.02){ hi=v; break; } }
+  if(hi-lo<20){ lo=0; hi=255; }
+  const k = 255/(hi-lo);
+  for(let i=0;i<d.length;i+=4){
+    let v = (d[i]-lo)*k; v = v<0?0:v>255?255:v;
+    d[i]=d[i+1]=d[i+2]=v;
+  }
+  ctx.putImageData(im,0,0);
+}
+
+/* ---------- Tesseract (lazy-loaded, worker reused) ---------- */
+let worker = null;
+function loadScript(src){
+  return new Promise((res,rej)=>{
+    const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=()=>rej(new Error("script"));
+    document.head.appendChild(s);
+  });
+}
+async function getWorker(){
+  if(worker) return worker;
+  if(!window.Tesseract) await loadScript(TESS_URL);
+  worker = await Tesseract.createWorker("ita", 1, {
+    logger: m => { if(m.status==="recognizing text") setBusy(true, "Lettura… " + Math.round(m.progress*100) + "%"); }
+  });
+  return worker;
+}
+
+/* ---------- Parsing ---------- */
+// Lines that look like a per-kg / per-litre price
+const UNIT_RE = /(€\s*\/|\/\s*(kg|l|lt|hg|etto)\b|\bal\s*(kg|l|lt)\b|\bkg\b|\blitro\b|\bper\s*(kg|l)\b|\b100\s*(g|ml)\b)/i;
+const PRICE_RE = /\b(\d{1,3})[.,](\d{2})\b/g;
+const NOISE_RE = /^(prezzo|offerta|eurospin|€|iva|pz|conf)/i;
+
+function parseTag(text){
+  const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const prices = []; // {cents, unit}
+  lines.forEach(line=>{
+    const unit = UNIT_RE.test(line);
+    for(const m of line.matchAll(PRICE_RE)){
+      const cents = parseInt(m[1],10)*100 + parseInt(m[2],10);
+      if(cents>0 && !prices.some(p=>p.cents===cents)) prices.push({cents, unit});
+    }
+  });
+  // Prefer the first price that is NOT a per-kg price
+  const main = prices.find(p=>!p.unit) || prices[0] || null;
+
+  // Name = first line with mostly letters, no price, not a unit line
+  let name = "";
+  for(const line of lines){
+    if(PRICE_RE.test(line)){ PRICE_RE.lastIndex=0; continue; }
+    PRICE_RE.lastIndex=0;
+    if(UNIT_RE.test(line) || NOISE_RE.test(line)) continue;
+    const letters = (line.match(/\p{L}/gu)||[]).length;
+    if(letters>=3 && letters/line.length>=0.5){
+      name = line.replace(/[^\p{L}\p{N}\s'%.,-]/gu,"").replace(/\s+/g," ").trim();
+      if(name.length>=3) break;
+    }
+  }
+  return {name, prices, main};
+}
+
+/* ---------- Scan ---------- */
+const canvas = document.createElement("canvas");
+$("scanBtn").onclick = async ()=>{
+  showErr("");
+  if(!stream || !video.videoWidth) return showErr("La fotocamera non è pronta. Consenti l'accesso e riprova.");
+  // Capture frame (downscaled to max 1600 px for speed)
+  const s = Math.min(1, 1600/Math.max(video.videoWidth, video.videoHeight));
+  const W = Math.round(video.videoWidth*s), H = Math.round(video.videoHeight*s);
+  canvas.width=W; canvas.height=H;
+  const ctx = canvas.getContext("2d", {willReadFrequently:true});
+  ctx.drawImage(video,0,0,W,H);
+  video.pause();
+  preprocess(ctx,W,H);
+  setBusy(true,"Caricamento OCR…");
+  let text="";
+  try{
+    const w = await getWorker();
+    setBusy(true,"Lettura…");
+    const r = await w.recognize(canvas);
+    text = r.data.text || "";
+  }catch(e){
+    setBusy(false); video.play();
+    return showErr(e && e.message==="script"
+      ? "Impossibile caricare il motore OCR. Controlla la connessione internet e riprova."
+      : "Lettura non riuscita. Riprova avvicinandoti al cartellino con buona luce.");
+  }
+  setBusy(false);
+  const p = parseTag(text);
+  openCard({name:p.name, cents:p.main?p.main.cents:null, prices:p.prices, raw:text, scanned:true});
+};
+
+/* ---------- Confirmation card ---------- */
+function openCard({name="", cents=null, prices=[], raw="", scanned=false}){
+  $("cardTitle").textContent = scanned ? "Conferma prodotto" : "Aggiungi a mano";
+  $("fName").value = name;
+  $("fPrice").value = cents!=null ? (cents/100).toFixed(2).replace(".",",") : "";
+  $("fQty").value = 1;
+  $("fRaw").value = raw;
+  $("rawWrap").style.display = scanned ? "block" : "none";
+  const warn = $("warn");
+  const msgs=[];
+  if(scanned && !raw.trim()) msgs.push("Nessun testo riconosciuto. Inserisci i dati a mano o riprova la scansione.");
+  else if(scanned && cents==null) msgs.push("Nessun prezzo trovato. Inseriscilo a mano (controlla il testo OCR qui sotto).");
+  else if(scanned && prices.length>1) msgs.push("Trovati più prezzi: controlla che non sia il prezzo al kg.");
+  if(scanned && !name && raw.trim()) msgs.push("Nome non riconosciuto: scrivilo a mano.");
+  warn.textContent = msgs.join(" "); warn.style.display = msgs.length?"block":"none";
+  // Tap a detected price to use it (handy when the tag also shows €/kg)
+  const chips=$("chips"); chips.innerHTML="";
+  if(prices.length>1) prices.forEach(p=>{
+    const b=document.createElement("button"); b.textContent=fmt(p.cents)+(p.unit?" (al kg?)":"");
+    b.onclick=()=>{ $("fPrice").value=(p.cents/100).toFixed(2).replace(".",","); };
+    chips.appendChild(b);
+  });
+  $("sheet").style.display="flex";
+}
+function closeCard(){ $("sheet").style.display="none"; if(stream) video.play().catch(()=>{}); }
+
+$("cancelBtn").onclick = closeCard;
+$("qMinus").onclick = ()=>{ $("fQty").value = Math.max(1,(parseInt($("fQty").value)||1)-1); };
+$("qPlus").onclick  = ()=>{ $("fQty").value = Math.min(99,(parseInt($("fQty").value)||1)+1); };
+$("addBtn").onclick = ()=>{
+  const price = parseFloat($("fPrice").value.replace(/\s/g,"").replace(",","."));
+  if(!isFinite(price) || price<=0){ $("warn").textContent="Inserisci un prezzo valido (es. 1,29)."; $("warn").style.display="block"; return; }
+  const qty = Math.max(1, Math.min(99, parseInt($("fQty").value)||1));
+  items.unshift({id:Date.now()+Math.random(), name:$("fName").value.trim()||"Prodotto", cents:Math.round(price*100), qty});
+  save(); render(); closeCard();
+};
+
+/* ---------- Manual add / Clear ---------- */
+$("manualBtn").onclick = ()=>openCard({});
+$("clearBtn").onclick = ()=>{
+  if(!items.length) return;
+  if(confirm("Svuotare tutta la lista della spesa?")){ items=[]; save(); render(); }
+};
+
+/* ---------- Init ---------- */
+render(); startCam();
+</script>
+</body>
+</html>
